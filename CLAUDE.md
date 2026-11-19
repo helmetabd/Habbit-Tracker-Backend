@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-A Laravel 11 backend for a habit tracker (the "Habit Tracker API") that serves a PWA frontend via a Sanctum token API, plus a Filament 3 admin panel. This repo is the full runnable Laravel app (the base skeleton plus the app-specific code). Its Laravel install lives in this folder, with MySQL via Laragon.
+A Laravel 12 backend for a habit tracker (the "Habit Tracker API") that serves a PWA frontend via a Sanctum token API, plus a Filament 3 admin panel. This repo is the full runnable Laravel app (the base skeleton plus the app-specific code). Its Laravel install lives in this folder, with MySQL via Laragon.
 
 `SETUP.md` documents how the app was assembled from a base `laravel/laravel` project. Use it only to rebuild from scratch.
 
@@ -17,7 +17,7 @@ php artisan serve                                         # API at :8000/api, ad
 php artisan tinker                                        # create an admin user (is_admin = true)
 ```
 
-Tests and linting are not configured yet. Laravel's default `php artisan test` applies, but there are no project tests.
+Tests: `php artisan test` (single test: `php artisan test --filter=PenaltyTest`). They run against the MySQL database `habit_tracker_test` (see `phpunit.xml`), because Laragon's PHP has no `pdo_sqlite`. No linter is configured.
 
 ## Architecture (big picture)
 
@@ -29,6 +29,8 @@ Tests and linting are not configured yet. Laravel's default `php artisan test` a
   - `stack_after_habit_id`: a self-referencing FK, `nullOnDelete`. The validator restricts it to the same user's habits and rejects self-reference on update.
   - `active_days`: JSON array of integers 0–6, cast to an array on the model.
   - `archived`: soft-hide flag. Habits are hard-deleted on `DELETE`.
+- **Build vs break:** `habits.kind` is `build` (default) or `break`. For a break habit a completion row means a slip that day, and the streak counts clean days. Break habits always run every day. `cue` and `replacement` are free text.
+- **Habit contract and penalties:** `habits.consequence` and `habits.witness` are optional text. `habit_penalties` holds one row per **paid** penalty `(habit_id, missed_on)`, toggled via `POST /habits/{habit}/penalties/toggle`. Owed penalties are derived in the frontend (`src/lib/debt.ts`), so there is no scheduler. Paid dates come back on `GET /habits` as `penalties`.
 - **Admin panel:** Filament panel at `/admin`. `User::canAccessPanel()` returns `is_admin`, so only admin users can log in. `HabitResource` and `UserResource` are Filament resources, not API code.
 - **CORS:** `config/cors.php` reads the comma-separated `FRONTEND_URLS` env var (default `http://localhost:5173`). `supports_credentials` is false because auth is bearer-token only.
 

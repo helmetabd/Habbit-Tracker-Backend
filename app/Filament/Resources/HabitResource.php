@@ -33,6 +33,14 @@ class HabitResource extends Resource
                 ->relationship('stackAfter', 'name', fn ($query, $get) => $query->where('user_id', $get('user_id')))
                 ->searchable(),
             Forms\Components\ColorPicker::make('color'),
+            Forms\Components\Select::make('kind')
+                ->options(['build' => 'Build (do it)', 'break' => 'Break (avoid it)'])
+                ->default('build')
+                ->required(),
+            Forms\Components\TextInput::make('cue')->label('Cue')->placeholder('e.g. "after dinner"'),
+            Forms\Components\TextInput::make('replacement')->label('Replacement')->placeholder('e.g. "walk instead"'),
+            Forms\Components\TextInput::make('consequence')->label('Consequence (if I miss)')->placeholder('e.g. "no phone tonight"'),
+            Forms\Components\TextInput::make('witness')->label('Witness'),
             Forms\Components\Toggle::make('archived'),
         ]);
     }
@@ -42,6 +50,7 @@ class HabitResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('name')->searchable(),
+                Tables\Columns\TextColumn::make('kind')->badge(),
                 Tables\Columns\TextColumn::make('identity')->placeholder('—'),
                 Tables\Columns\TextColumn::make('user.name')->label('Owner')->searchable(),
                 Tables\Columns\ColorColumn::make('color'),

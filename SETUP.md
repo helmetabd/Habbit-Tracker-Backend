@@ -99,10 +99,11 @@ php artisan serve
 | POST   | /api/logout                | yes  | —                                                          |
 | GET    | /api/me                     | yes  | —                                                          |
 | GET    | /api/habits                  | yes  | —                                                          |
-| POST   | /api/habits                   | yes  | `name, color, active_days[], reminder_time, identity, stack_after_habit_id` |
+| POST   | /api/habits                   | yes  | `name, color, active_days[], reminder_time, identity, stack_after_habit_id, kind, cue, replacement, consequence, witness` |
 | PATCH  | /api/habits/{id}                | yes  | any of the above, plus `archived` (bool)                     |
 | DELETE | /api/habits/{id}                 | yes  | —                                                              |
 | POST   | /api/habits/{id}/toggle            | yes  | `date` (YYYY-MM-DD)                                            |
+| POST   | /api/habits/{id}/penalties/toggle | yes  | `date` (YYYY-MM-DD), marks a contract penalty paid or unpaid |
 
 Auth requests after login/register: header `Authorization: Bearer {token}`.
 

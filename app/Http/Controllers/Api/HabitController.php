@@ -11,7 +11,7 @@ class HabitController extends Controller
 {
     public function index(Request $request)
     {
-        return $request->user()->habits()->with(['completions', 'stackAfter:id,name'])->get();
+        return $request->user()->habits()->with(['completions', 'penalties:id,habit_id,missed_on', 'stackAfter:id,name'])->get();
     }
 
     public function store(Request $request)
@@ -23,6 +23,11 @@ class HabitController extends Controller
             'active_days.*' => ['integer', 'between:0,6'],
             'reminder_time' => ['nullable', 'date_format:H:i'],
             'identity' => ['nullable', 'string', 'max:255'],
+            'kind' => ['sometimes', Rule::in(['build', 'break'])],
+            'cue' => ['nullable', 'string', 'max:255'],
+            'replacement' => ['nullable', 'string', 'max:255'],
+            'consequence' => ['nullable', 'string', 'max:255'],
+            'witness' => ['nullable', 'string', 'max:255'],
             'stack_after_habit_id' => [
                 'nullable',
                 Rule::exists('habits', 'id')->where('user_id', $request->user()->id),
@@ -46,6 +51,11 @@ class HabitController extends Controller
             'reminder_time' => ['sometimes', 'nullable', 'date_format:H:i'],
             'archived' => ['sometimes', 'boolean'],
             'identity' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'kind' => ['sometimes', Rule::in(['build', 'break'])],
+            'cue' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'replacement' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'consequence' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'witness' => ['sometimes', 'nullable', 'string', 'max:255'],
             'stack_after_habit_id' => [
                 'sometimes',
                 'nullable',
