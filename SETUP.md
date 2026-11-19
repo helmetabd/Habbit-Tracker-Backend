@@ -1,4 +1,4 @@
-# Setting up the Ledger API (Laravel)
+# Setting up the Habit Tracker API (Laravel)
 
 This repo is now the full, runnable app. The steps below only matter if you
 rebuild it from scratch: they start from a base Laravel project and copy the
@@ -7,8 +7,8 @@ app-specific files in.
 ## 1. Create the base app
 
 ```bash
-composer create-project laravel/laravel ledger-backend
-cd ledger-backend
+composer create-project laravel/laravel habit-tracker-backend
+cd habit-tracker-backend
 ```
 
 ## 2. Install Sanctum (token auth) and Filament (admin panel)
@@ -42,7 +42,7 @@ file is already in place. Then copy the bundled Resource files over the generate
 
 ## 4. Copy in the files from this bundle
 
-Copy each file to the same path in your new `ledger-backend/` project,
+Copy each file to the same path in your new `habit-tracker-backend/` project,
 overwriting where one already exists:
 
 ```

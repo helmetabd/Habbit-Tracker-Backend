@@ -26,7 +26,7 @@ class AuthController extends Controller
 
         return response()->json([
             'user' => $user,
-            'token' => $user->createToken('ledger-pwa')->plainTextToken,
+            'token' => $user->createToken('habit-tracker-pwa')->plainTextToken,
         ], 201);
     }
 
@@ -47,7 +47,7 @@ class AuthController extends Controller
 
         return response()->json([
             'user' => $user,
-            'token' => $user->createToken('ledger-pwa')->plainTextToken,
+            'token' => $user->createToken('habit-tracker-pwa')->plainTextToken,
         ]);
     }
 
