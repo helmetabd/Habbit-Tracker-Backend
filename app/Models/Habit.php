@@ -16,6 +16,10 @@ class Habit extends Model
         'identity', 'stack_after_habit_id',
     ];
 
+    protected $attributes = [
+        'active_days' => '[]',
+    ];
+
     protected $casts = [
         'active_days' => 'array',
         'archived' => 'boolean',

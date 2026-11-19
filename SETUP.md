@@ -1,10 +1,8 @@
 # Setting up the Ledger API (Laravel)
 
-These files are the app-specific additions (models, controllers, routes,
-Filament resources) — not a full Laravel skeleton. I couldn't run PHP/Composer
-in the sandbox that built this (Composer's registry, packagist.org, isn't
-reachable from there), so build the base app for real on your machine, then
-drop these files in.
+This repo is now the full, runnable app. The steps below only matter if you
+rebuild it from scratch: they start from a base Laravel project and copy the
+app-specific files in.
 
 ## 1. Create the base app
 
@@ -20,11 +18,16 @@ php artisan install:api          # installs Sanctum, creates routes/api.php,
                                   # registers it in bootstrap/app.php, and adds
                                   # the HasApiTokens trait to app/Models/User.php
 
-composer require filament/filament -W
+composer require filament/filament:"^3.3.57" -W
 php artisan filament:install --panels
 ```
 
+Pin Filament 3 explicitly. A bare `filament/filament` pulls Filament 5, and
+`3.2.x` / `3.3.0` are blocked by a security advisory.
+
 ## 3. Generate the Filament resource scaffolding
+
+Copy the models and migrations from step 4 first, so `Habit` exists, then run:
 
 ```bash
 php artisan make:filament-resource User --generate
@@ -32,8 +35,10 @@ php artisan make:filament-resource Habit --generate
 ```
 
 This creates `app/Filament/Resources/{User,Habit}Resource.php` plus their
-`Pages/` subfolders. You'll overwrite the two Resource files with the ones
-in this bundle in step 4 (the generated `Pages/` files are fine as-is).
+`Pages/` subfolders. Do this **before** copying the two Resource files in
+step 4: the bundled `HabitResource.php` references `Pages\ListHabits` etc., which
+don't exist until the generator creates them, so artisan crashes if the bundled
+file is already in place. Then copy the bundled Resource files over the generated ones.
 
 ## 4. Copy in the files from this bundle
 
@@ -54,6 +59,7 @@ config/cors.php
 database/migrations/*_create_habits_table.php
 database/migrations/*_create_habit_completions_table.php
 database/migrations/*_add_is_admin_to_users_table.php
+database/migrations/*_add_identity_and_stacking_to_habits_table.php
 ```
 
 ## 5. Environment
@@ -93,17 +99,20 @@ php artisan serve
 | POST   | /api/logout                | yes  | —                                                          |
 | GET    | /api/me                     | yes  | —                                                          |
 | GET    | /api/habits                  | yes  | —                                                          |
-| POST   | /api/habits                   | yes  | `name, color, active_days[], reminder_time`                |
-| PATCH  | /api/habits/{id}                | yes  | any of the above                                             |
+| POST   | /api/habits                   | yes  | `name, color, active_days[], reminder_time, identity, stack_after_habit_id` |
+| PATCH  | /api/habits/{id}                | yes  | any of the above, plus `archived` (bool)                     |
 | DELETE | /api/habits/{id}                 | yes  | —                                                              |
 | POST   | /api/habits/{id}/toggle            | yes  | `date` (YYYY-MM-DD)                                            |
 
 Auth requests after login/register: header `Authorization: Bearer {token}`.
 
-## Why I couldn't verify this myself
+## Verified setup
 
-The sandbox I build files in only has network access to a small allowlist
-(npm, pypi, github, a few others) — packagist.org isn't on it, and PHP itself
-isn't installed. So this is written carefully to Laravel 11 + Sanctum +
-Filament 3 conventions, but hasn't been executed. If something doesn't boot,
-paste me the error and I'll fix it.
+Tested on Windows with Laragon (PHP 8.2, MySQL 8.0):
+
+- Migrations run cleanly on MySQL. The habits migration has no DB default on the
+  JSON `active_days` column, because MySQL rejects defaults on JSON columns. The
+  `Habit` model sets `'[]'` instead.
+- Register, login, create/toggle/patch/list habits, and the 401 on unauthenticated
+  requests all behave as the API table describes.
+- `/admin/login` returns 200 for an `is_admin` user.
