@@ -27,7 +27,10 @@ class UserResource extends Resource
                 ->dehydrateStateUsing(fn ($state) => bcrypt($state))
                 ->required(fn (string $context) => $context === 'create')
                 ->helperText('Leave blank to keep the current password.'),
-            Forms\Components\Toggle::make('is_admin')->label('Admin access'),
+            // Admins can't remove their own access, or they would lock themselves out.
+            Forms\Components\Toggle::make('is_admin')
+                ->label('Admin access')
+                ->disabled(fn (?User $record) => $record?->is(auth()->user())),
         ]);
     }
 

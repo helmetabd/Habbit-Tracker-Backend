@@ -14,24 +14,11 @@ class HabitPenaltyController extends Controller
         abort_unless($habit->user_id === $request->user()->id, 403);
 
         $data = $request->validate([
-            'date' => ['required', 'date_format:Y-m-d'],
+            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:tomorrow'],
         ]);
 
-        // Lock the habit row so two quick taps on the same day run one after the other.
-        return DB::transaction(function () use ($habit, $data) {
-            Habit::whereKey($habit->id)->lockForUpdate()->first();
+        $paid = $habit->toggleDate($habit->penalties(), 'missed_on', $data['date']);
 
-            $existing = $habit->penalties()->where('missed_on', $data['date'])->first();
-
-            if ($existing) {
-                $existing->delete();
-
-                return response()->json(['date' => $data['date'], 'paid' => false]);
-            }
-
-            $habit->penalties()->create(['missed_on' => $data['date']]);
-
-            return response()->json(['date' => $data['date'], 'paid' => true]);
-        });
+        return response()->json(['date' => $data['date'], 'paid' => $paid]);
     }
 }

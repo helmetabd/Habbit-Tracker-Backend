@@ -13,25 +13,13 @@ class HabitCompletionController extends Controller
     {
         abort_unless($habit->user_id === $request->user()->id, 403);
 
+        // Tomorrow is allowed: the client sends its local date, which can be ahead of server UTC.
         $data = $request->validate([
-            'date' => ['required', 'date_format:Y-m-d'],
+            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:tomorrow'],
         ]);
 
-        // Lock the habit row so two quick taps on the same day run one after the other.
-        return DB::transaction(function () use ($habit, $data) {
-            Habit::whereKey($habit->id)->lockForUpdate()->first();
+        $completed = $habit->toggleDate($habit->completions(), 'date', $data['date']);
 
-            $existing = $habit->completions()->where('date', $data['date'])->first();
-
-            if ($existing) {
-                $existing->delete();
-
-                return response()->json(['date' => $data['date'], 'completed' => false]);
-            }
-
-            $habit->completions()->create(['date' => $data['date']]);
-
-            return response()->json(['date' => $data['date'], 'completed' => true]);
-        });
+        return response()->json(['date' => $data['date'], 'completed' => $completed]);
     }
 }
