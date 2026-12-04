@@ -5,10 +5,10 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Habit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class HabitCompletionController extends Controller
 {
-    /** Toggle completion for a habit on a given date; returns the new state. */
     public function toggle(Request $request, Habit $habit)
     {
         abort_unless($habit->user_id === $request->user()->id, 403);
@@ -17,16 +17,21 @@ class HabitCompletionController extends Controller
             'date' => ['required', 'date_format:Y-m-d'],
         ]);
 
-        $existing = $habit->completions()->where('date', $data['date'])->first();
+        // Lock the habit row so two quick taps on the same day run one after the other.
+        return DB::transaction(function () use ($habit, $data) {
+            Habit::whereKey($habit->id)->lockForUpdate()->first();
 
-        if ($existing) {
-            $existing->delete();
+            $existing = $habit->completions()->where('date', $data['date'])->first();
 
-            return response()->json(['date' => $data['date'], 'completed' => false]);
-        }
+            if ($existing) {
+                $existing->delete();
 
-        $habit->completions()->create(['date' => $data['date']]);
+                return response()->json(['date' => $data['date'], 'completed' => false]);
+            }
 
-        return response()->json(['date' => $data['date'], 'completed' => true]);
+            $habit->completions()->create(['date' => $data['date']]);
+
+            return response()->json(['date' => $data['date'], 'completed' => true]);
+        });
     }
 }
