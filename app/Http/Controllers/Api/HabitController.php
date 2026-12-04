@@ -11,7 +11,14 @@ class HabitController extends Controller
 {
     public function index(Request $request)
     {
-        return $request->user()->habits()->with(['completions', 'penalties:id,habit_id,missed_on', 'stackAfter:id,name'])->get();
+        // Only the last 400 days: the frontend looks back at most 365 (streaks) and 14 (penalties).
+        $since = now()->subDays(400)->toDateString();
+
+        return $request->user()->habits()->with([
+            'completions' => fn ($q) => $q->where('date', '>=', $since),
+            'penalties' => fn ($q) => $q->select('id', 'habit_id', 'missed_on')->where('missed_on', '>=', $since),
+            'stackAfter:id,name',
+        ])->get();
     }
 
     public function store(Request $request)
