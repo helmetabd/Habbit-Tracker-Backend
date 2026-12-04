@@ -73,7 +73,7 @@ class HabitController extends Controller
             ],
         ]);
 
-        if (! empty($data['stack_after_habit_id']) && $this->stacksBackOnto($habit, (int) $data['stack_after_habit_id'])) {
+        if (! empty($data['stack_after_habit_id']) && $habit->wouldLoopIfStackedOn((int) $data['stack_after_habit_id'])) {
             throw ValidationException::withMessages([
                 'stack_after_habit_id' => ['That would make habits stacked in a loop.'],
             ]);
@@ -82,21 +82,6 @@ class HabitController extends Controller
         $habit->update($data);
 
         return response()->json($habit->load('stackAfter:id,name'));
-    }
-
-    /** True when following the stack chain from $id leads back to $habit. */
-    private function stacksBackOnto(Habit $habit, int $id): bool
-    {
-        $seen = [];
-
-        for ($cursor = $id; $cursor && ! isset($seen[$cursor]); $cursor = (int) Habit::whereKey($cursor)->value('stack_after_habit_id')) {
-            if ($cursor === $habit->id) {
-                return true;
-            }
-            $seen[$cursor] = true;
-        }
-
-        return false;
     }
 
     public function destroy(Request $request, Habit $habit)

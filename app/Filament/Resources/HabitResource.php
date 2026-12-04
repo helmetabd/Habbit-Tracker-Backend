@@ -4,8 +4,11 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\HabitResource\Pages;
 use App\Models\Habit;
+use Closure;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
+use Filament\Forms\Set;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -22,7 +25,10 @@ class HabitResource extends Resource
             Forms\Components\Select::make('user_id')
                 ->relationship('user', 'name')
                 ->searchable()
-                ->required(),
+                ->required()
+                ->live()
+                // A stack target belongs to the old owner, so clear it when the owner changes.
+                ->afterStateUpdated(fn (Set $set) => $set('stack_after_habit_id', null)),
             Forms\Components\TextInput::make('name')->required(),
             Forms\Components\TextInput::make('identity')
                 ->label('Identity')
@@ -31,7 +37,25 @@ class HabitResource extends Resource
             Forms\Components\Select::make('stack_after_habit_id')
                 ->label('Stack after')
                 ->relationship('stackAfter', 'name', fn ($query, $get) => $query->where('user_id', $get('user_id')))
-                ->searchable(),
+                ->searchable()
+                ->rule(fn (Get $get, ?Habit $record) => function (string $attribute, $value, Closure $fail) use ($get, $record) {
+                    if (blank($value)) {
+                        return;
+                    }
+
+                    $target = Habit::find($value);
+                    if (! $target || (int) $target->user_id !== (int) $get('user_id')) {
+                        return $fail('Pick a habit that belongs to the same owner.');
+                    }
+
+                    if ($record && (int) $value === $record->id) {
+                        return $fail('A habit cannot stack after itself.');
+                    }
+
+                    if ($record && $record->wouldLoopIfStackedOn((int) $value)) {
+                        return $fail('That would make habits stacked in a loop.');
+                    }
+                }),
             Forms\Components\ColorPicker::make('color'),
             Forms\Components\Select::make('kind')
                 ->options(['build' => 'Build (do it)', 'break' => 'Break (avoid it)'])

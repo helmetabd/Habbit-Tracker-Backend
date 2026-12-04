@@ -64,6 +64,24 @@ class Habit extends Model
         });
     }
 
+    /**
+     * True when stacking this habit after $id would close a loop back to this habit.
+     * Shared by the API and the Filament admin, so both enforce the same rule.
+     */
+    public function wouldLoopIfStackedOn(int $id): bool
+    {
+        $seen = [];
+
+        for ($cursor = $id; $cursor && ! isset($seen[$cursor]); $cursor = (int) static::whereKey($cursor)->value('stack_after_habit_id')) {
+            if ($cursor === $this->id) {
+                return true;
+            }
+            $seen[$cursor] = true;
+        }
+
+        return false;
+    }
+
     /** The habit this one is stacked after, e.g. "After I pour coffee, I will meditate." */
     public function stackAfter(): BelongsTo
     {

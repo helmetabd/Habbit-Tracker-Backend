@@ -46,8 +46,16 @@ class UserResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                // Admins can't delete their own account: that would also remove their admin access.
+                Tables\Actions\DeleteAction::make()
+                    ->hidden(fn (User $record) => static::cannotDelete($record))
+                    ->authorize(fn (User $record) => ! static::cannotDelete($record)),
             ]);
+    }
+
+    public static function cannotDelete(User $record): bool
+    {
+        return $record->is(auth()->user());
     }
 
     public static function getPages(): array
