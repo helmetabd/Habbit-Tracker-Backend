@@ -15,7 +15,8 @@ class AuthController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
-            'password' => ['required', 'string', 'min:8'],
+            // bcrypt silently ignores bytes past 72, so a longer password would be partly unchecked.
+            'password' => ['required', 'string', 'min:8', 'max:72'],
         ]);
 
         $user = User::create([

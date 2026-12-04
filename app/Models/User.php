@@ -15,13 +15,24 @@ class User extends Authenticatable
 
     protected $fillable = ['name', 'email', 'password', 'is_admin'];
 
-    protected $hidden = ['password', 'remember_token'];
+    // is_admin stays off the API payload; the admin panel still reads it from the model.
+    protected $hidden = ['password', 'remember_token', 'is_admin'];
 
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
         'is_admin' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        // A new password signs out every existing token.
+        static::updated(function (User $user) {
+            if ($user->wasChanged('password')) {
+                $user->tokens()->delete();
+            }
+        });
+    }
 
     public function habits(): HasMany
     {

@@ -1,6 +1,6 @@
 # Plan: Atomic Habits improvements (bad habits, habit debt, habit contract)
 
-Status: **draft, awaiting approval**. Covers both repos:
+Status: **implemented in both repos, with follow-ups**. The remaining items are listed in `docs/reports/system-analysis.md`. Covers both repos:
 `C:\www\Habit-Tracker-Backend` (Laravel 12 API + Filament 3) and `C:\www\Habit-Tracker-Frontend` (React PWA).
 
 ## 1. What the app already takes from the book
@@ -40,7 +40,7 @@ bad habit (break) slip logged ────────────────�
 ## 3. Scope
 
 ### Phase 0: groundwork (backend)
-- Make backend tests runnable. `phpunit.xml` uses in-memory sqlite, but Laragon's PHP has `pdo_sqlite` disabled. See open question Q4.
+- Make backend tests runnable. Done: `phpunit.xml` uses the MySQL database `habit_tracker_test`, because Laragon's PHP has `pdo_sqlite` disabled. See open question Q4.
 - Fix `CLAUDE.md`: the app is **Laravel 12.73**, not 11.
 
 ### Phase 1: bad habits ("break" habits)

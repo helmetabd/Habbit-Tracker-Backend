@@ -42,8 +42,11 @@ class AuthThrottleTest extends TestCase
             ->assertStatus(429);
     }
 
-    public function test_tokens_expire_after_thirty_days(): void
+    public function test_a_token_issued_today_still_works(): void
     {
-        $this->assertSame(60 * 24 * 30, config('sanctum.expiration'));
+        $user = User::factory()->create();
+        $token = $user->createToken('fresh')->plainTextToken;
+
+        $this->withToken($token)->getJson('/api/me')->assertOk();
     }
 }

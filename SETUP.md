@@ -49,17 +49,24 @@ overwriting where one already exists:
 app/Models/User.php
 app/Models/Habit.php
 app/Models/HabitCompletion.php
+app/Models/HabitPenalty.php
+app/Providers/AppServiceProvider.php
 app/Http/Controllers/Api/AuthController.php
 app/Http/Controllers/Api/HabitController.php
 app/Http/Controllers/Api/HabitCompletionController.php
+app/Http/Controllers/Api/HabitPenaltyController.php
 app/Filament/Resources/UserResource.php
+app/Filament/Resources/UserResource/Pages/EditUser.php
 app/Filament/Resources/HabitResource.php
 routes/api.php
 config/cors.php
+config/sanctum.php
 database/migrations/*_create_habits_table.php
 database/migrations/*_create_habit_completions_table.php
 database/migrations/*_add_is_admin_to_users_table.php
 database/migrations/*_add_identity_and_stacking_to_habits_table.php
+database/migrations/*_add_kind_and_cues_to_habits_table.php
+database/migrations/*_add_contract_and_penalties.php
 ```
 
 ## 5. Environment
@@ -67,8 +74,13 @@ database/migrations/*_add_identity_and_stacking_to_habits_table.php
 In `.env`, set:
 
 ```
+DB_CONNECTION=mysql
+DB_DATABASE=habit_tracker
 FRONTEND_URLS=http://localhost:5173
 ```
+
+`config/database.php` falls back to SQLite when `DB_CONNECTION` is unset, and the
+JSON columns and the test suite expect MySQL. The test suite uses `habit_tracker_test`.
 
 (add your deployed PWA's URL too, comma-separated, once you deploy it)
 
@@ -106,6 +118,25 @@ php artisan serve
 | POST   | /api/habits/{id}/penalties/toggle | yes  | `date` (YYYY-MM-DD), marks a contract penalty paid or unpaid |
 
 Auth requests after login/register: header `Authorization: Bearer {token}`.
+
+Tokens expire 30 days after they are issued (`config/sanctum.php`). Changing a
+password signs out every token for that user. `is_admin` is never included in
+API responses.
+
+Status codes beyond the usual 200/201/204:
+
+- `401`: no token, or the token has expired.
+- `403`: the habit belongs to another user.
+- `422`: validation failed, including dates later than tomorrow, stack loops, and
+  stacking on another user's habit.
+- `429`: rate limited. `POST /api/register` allows 10 per minute per IP. `POST /api/login`
+  allows 5 per minute per email and 5 per minute per IP, so a correct password is
+  also refused while the email is locked.
+
+A wrong password returns `422`, not `401`, with the message on the `email` field.
+
+Habits marked `break` are stored with `active_days: []`, which means every day.
+The API does not reject other values for break habits; the frontend always sends `[]`.
 
 ## Verified setup
 

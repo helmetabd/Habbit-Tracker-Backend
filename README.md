@@ -1,59 +1,122 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Habit Tracker API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A Laravel 12 backend for the Habit Tracker. It serves a Sanctum token API to the
+React PWA frontend, and a Filament 3 admin panel for admins.
 
-## About Laravel
+Habits can be **build** habits (do it) or **break** habits (avoid it). Each habit
+can have an identity, a stack (run after another habit), and an optional
+contract: a consequence and a witness for any day you miss. Missed days that are
+not yet paid show up as owed on the frontend.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Requirements
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- PHP 8.2+ with Composer
+- MySQL (the project is set up for Laragon on Windows)
+- Node.js, only for the frontend
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Setup
 
-## Learning Laravel
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+```
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+Set the database and frontend origin in `.env`:
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+```
+DB_CONNECTION=mysql
+DB_DATABASE=habit_tracker
+FRONTEND_URLS=http://localhost:5173
+```
 
-## Laravel Sponsors
+`FRONTEND_URLS` is a comma-separated list of origins allowed by CORS. Add your
+deployed frontend URL there too.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+Then migrate and start the server:
 
-### Premium Partners
+```bash
+php artisan migrate
+php artisan serve          # API at http://127.0.0.1:8000/api
+```
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+The admin panel is at `http://127.0.0.1:8000/admin`.
 
-## Contributing
+## Create an admin user
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+php artisan tinker
+>>> \App\Models\User::create(['name' => 'Admin', 'email' => 'you@example.com', 'password' => bcrypt('a-real-password'), 'is_admin' => true]);
+```
 
-## Code of Conduct
+Only users with `is_admin = true` can sign in to the admin panel.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Tests
 
-## Security Vulnerabilities
+```bash
+php artisan test
+php artisan test --filter=PenaltyTest    # one test class
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+The tests run against the MySQL database `habit_tracker_test` (see
+`phpunit.xml`), because Laragon's PHP has no `pdo_sqlite`.
 
-## License
+## API
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+All routes are under `/api`. Protected routes need `Authorization: Bearer {token}`.
+
+| Method | Path | Auth | Body |
+|--------|------|------|------|
+| POST | `/register` | no | `name`, `email`, `password` (8–72 characters) |
+| POST | `/login` | no | `email`, `password` |
+| POST | `/logout` | yes | none |
+| GET | `/me` | yes | none |
+| GET | `/habits` | yes | none. Returns habits with the last 400 days of completions and paid penalties |
+| POST | `/habits` | yes | `name`, `color`, `active_days[]`, `reminder_time`, `identity`, `stack_after_habit_id`, `kind`, `cue`, `replacement`, `consequence`, `witness` |
+| PATCH | `/habits/{id}` | yes | any of the fields above, plus `archived` |
+| DELETE | `/habits/{id}` | yes | none |
+| POST | `/habits/{id}/toggle` | yes | `date` (`YYYY-MM-DD`). Creates or deletes that day's completion |
+| POST | `/habits/{id}/penalties/toggle` | yes | `date` (`YYYY-MM-DD`). Marks a missed day's penalty paid or unpaid |
+
+Dates may be up to tomorrow, so a client whose clock is ahead of the server can
+still log its own day.
+
+### Auth rules
+
+- Tokens expire 30 days after they are issued (`config/sanctum.php`).
+- Changing a password signs out every token for that user.
+- Login is limited to 5 attempts per minute per email and per IP, so a correct
+  password is also refused while that email is locked. Register is limited to 10
+  per minute per IP.
+- A wrong password returns `422` with the message on the `email` field.
+
+### Status codes
+
+- `401`: no token, or the token has expired.
+- `403`: the habit belongs to another user.
+- `422`: validation failed. This includes dates later than tomorrow, stack loops,
+  and stacking on another user's habit.
+- `429`: rate limited.
+
+Ownership is checked in each controller, not with Laravel policies. Any new
+habit-scoped endpoint must check `$habit->user_id === $request->user()->id`.
+
+## Project layout
+
+```
+app/Http/Controllers/Api/   AuthController, HabitController, HabitCompletionController, HabitPenaltyController
+app/Models/                 User, Habit, HabitCompletion, HabitPenalty
+app/Filament/Resources/     admin panel for users and habits
+app/Providers/              AppServiceProvider (login rate limits)
+routes/api.php              all API routes
+tests/Feature/              API, auth, admin and stacking tests
+docs/                       plans, and the system analysis report
+```
+
+`SETUP.md` explains how to rebuild the app from a fresh Laravel install.
+`CLAUDE.md` has more detail on the architecture for contributors.
+
+## Versions
+
+Filament must stay on v3 (`^3.3.57`). Filament 5 is not compatible with this
+code.

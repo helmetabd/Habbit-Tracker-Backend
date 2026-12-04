@@ -23,6 +23,7 @@ class UserResource extends Resource
             Forms\Components\TextInput::make('email')->email()->required()->unique(ignoreRecord: true),
             Forms\Components\TextInput::make('password')
                 ->password()
+                ->maxLength(72) // bcrypt ignores anything past 72 bytes
                 ->dehydrated(fn ($state) => filled($state))
                 ->dehydrateStateUsing(fn ($state) => bcrypt($state))
                 ->required(fn (string $context) => $context === 'create')

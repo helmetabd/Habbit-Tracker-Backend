@@ -21,7 +21,7 @@ Tests: `php artisan test` (single test: `php artisan test --filter=PenaltyTest`)
 
 ## Architecture (big picture)
 
-- **Auth:** `AuthController` issues Sanctum personal access tokens (`createToken('habit-tracker-pwa')`) on register and login. Clients send `Authorization: Bearer {token}`. Protected routes sit in one `auth:sanctum` group in `routes/api.php`.
+- **Auth:** `AuthController` issues Sanctum personal access tokens (`createToken('habit-tracker-pwa')`) on register and login. Clients send `Authorization: Bearer {token}`. Protected routes sit in one `auth:sanctum` group in `routes/api.php`. Tokens expire after 30 days (`config/sanctum.php`), and changing a password deletes that user's tokens (`User::booted`). Login is limited to 5 attempts per minute per email and per IP (`AppServiceProvider`, `throttle:login`). Register is limited to 10 per minute per IP.
 - **Ownership is enforced by hand.** There are no Laravel policies. Each controller method checks `$habit->user_id === $request->user()->id` (via `authorizeOwner` in `HabitController`, and inline in `HabitCompletionController::toggle`). Any new habit-scoped endpoint must do the same check.
 - **Habits and completions:** `habits` belongs to `users`. `habit_completions` belongs to `habits` and stores one row per completed `date` (`Y-m-d`). `POST /habits/{habit}/toggle` creates or deletes that row and returns the new `completed` state. `HabitController::index` eager-loads `completions` and `stackAfter:id,name`, so the frontend gets everything in one request.
 - **Habit fields beyond the basics:**
@@ -29,7 +29,7 @@ Tests: `php artisan test` (single test: `php artisan test --filter=PenaltyTest`)
   - `stack_after_habit_id`: a self-referencing FK, `nullOnDelete`. The validator restricts it to the same user's habits and rejects self-reference on update.
   - `active_days`: JSON array of integers 0–6, cast to an array on the model.
   - `archived`: soft-hide flag. Habits are hard-deleted on `DELETE`.
-- **Build vs break:** `habits.kind` is `build` (default) or `break`. For a break habit a completion row means a slip that day, and the streak counts clean days. Break habits always run every day. `cue` and `replacement` are free text.
+- **Build vs break:** `habits.kind` is `build` (default) or `break`. For a break habit a completion row means a slip that day, and the streak counts clean days. Break habits are stored with empty `active_days`, which means every day. The API does not enforce this, and the frontend always sends `[]`. `cue` and `replacement` are free text.
 - **Habit contract and penalties:** `habits.consequence` and `habits.witness` are optional text. `habit_penalties` holds one row per **paid** penalty `(habit_id, missed_on)`, toggled via `POST /habits/{habit}/penalties/toggle`. Owed penalties are derived in the frontend (`src/lib/debt.ts`), so there is no scheduler. Paid dates come back on `GET /habits` as `penalties`.
 - **Admin panel:** Filament panel at `/admin`. `User::canAccessPanel()` returns `is_admin`, so only admin users can log in. `HabitResource` and `UserResource` are Filament resources, not API code.
 - **CORS:** `config/cors.php` reads the comma-separated `FRONTEND_URLS` env var (default `http://localhost:5173`). `supports_credentials` is false because auth is bearer-token only.
