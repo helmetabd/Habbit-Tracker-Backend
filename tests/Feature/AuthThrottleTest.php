@@ -24,4 +24,26 @@ class AuthThrottleTest extends TestCase
         $this->postJson('/api/login', ['email' => 'throttle@example.test', 'password' => 'wrong'])
             ->assertStatus(429);
     }
+
+    public function test_login_limit_for_one_email_holds_across_ip_addresses(): void
+    {
+        Cache::flush();
+        User::factory()->create(['email' => 'spread@example.test', 'password' => 'correct-password']);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => "10.0.0.{$i}"])
+                ->postJson('/api/login', ['email' => 'spread@example.test', 'password' => 'wrong'])
+                ->assertUnprocessable();
+        }
+
+        // A new IP is not enough: the per-email limit still applies.
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.99'])
+            ->postJson('/api/login', ['email' => 'spread@example.test', 'password' => 'wrong'])
+            ->assertStatus(429);
+    }
+
+    public function test_tokens_expire_after_thirty_days(): void
+    {
+        $this->assertSame(60 * 24 * 30, config('sanctum.expiration'));
+    }
 }
